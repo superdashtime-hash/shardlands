@@ -14,6 +14,7 @@ Player-facing notes for each Shardlands release. Work in progress is listed unde
 - The campfire cooking spot and updraft are on the fire itself, and the Construct Outpost (which has no fire) no longer offers a cooking spot.
 
 ### Changed
+- **Armour looks like armour.** Each set now has its own pieces on your hero instead of only recolouring the tunic: the Soldier's set has a breastplate, gold-rimmed pauldrons, tassets, vambraces and greaves; Flamebreaker has dark spiked plates with glowing ember seams; Snowquill a quilted coat, fur mantle, cuffs and boots; Shadowstep crossed straps, a half-cape and wrappings; Skywarden white plate with a jade gem and feathered shoulders; Climber's a leather vest, rope coil, knee pads and spiked boots; and the Tidecaller, Coralguard, Abyssal, Hero's and Scuba sets each have their own too. Inventory and shop icons show the real pieces.
 - Camp designs: the Skull Fort has a solid log wall with rails, Bog Stilt-Huts have porches you can climb up to by ladder and walk under, tents and the igloo have doorways, and Wrecker's Cove has a proper beached hull.
 - Daytime is less glaring: the midday sun and sky light are softer and the horizon haze is less white. Dawn, dusk and night are unchanged.
 - You start knowing only the **Basic Car** blueprint. The Glider Plane, Helicopter and Sailboat are now found in the open chests beside monster camps (the Sailboat also in the sunken coral chest). Existing journeys lose these three free starter blueprints; blueprints you earned are kept.
