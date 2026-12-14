@@ -39,7 +39,7 @@ One-time setup:
    firebase deploy --only firestore:rules --project YOUR_PROJECT_ID
    ```
 
-7. **Authentication > Settings > Authorized domains**: `localhost` is allowed by default. Add any domain you host the game on (for example `yourname.github.io`).
+7. **Authentication > Settings > Authorized domains**: `localhost` is allowed by default. Add any domain you host the game on, for example `superdashtime-hash.github.io` for GitHub Pages.
 
 How sync works:
 
@@ -50,6 +50,8 @@ How sync works:
 
 ## Hosting
 
-`firebase.json` also configures Firebase Hosting to serve this folder (`firebase deploy --only hosting`). GitHub Pages works too; add the Pages domain to the authorized domains.
+GitHub Pages: in the repository's **Settings > Pages**, set **Source** to *Deploy from a branch*, branch `main`, folder `/ (root)`. The game is then served at https://superdashtime-hash.github.io/shardlands/ and updates on every push. Add `superdashtime-hash.github.io` under Firebase **Authentication > Settings > Authorized domains** so sign-in works there. Pages on a private repository needs a paid GitHub plan; on a free plan the repository has to be public.
+
+`firebase.json` also configures Firebase Hosting to serve this folder (`firebase deploy --only hosting`).
 
 See `CLAUDE.md` for how the code is organised.
