@@ -4,7 +4,8 @@ Player-facing notes for each Shardlands release. Work in progress is listed unde
 
 ## Unreleased
 
-Nothing yet.
+### Fixed
+- Google sign-in no longer fails with a bare "Error (auth/internal-error)". When an ad blocker, privacy setting or network filter blocks Google's sign-in script, the Account screen now says so and points you to email sign-in, which still works. Opening the game straight from a file now explains that it needs to be served over http(s).
 
 ## Alpha 1.0.1 (2026-12-14)
 
