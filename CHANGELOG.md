@@ -12,6 +12,8 @@ Player-facing notes for each Shardlands release. Work in progress is listed unde
 - Camp structures now block you where they look solid and nowhere else: tents are shaped like tents, the shipwreck's collision is no longer turned sideways, the igloo is dome-shaped, the hawk spires taper, and ice spikes, snow mounds and the cauldron are solid.
 - Monsters no longer spawn inside camp tents, huts or walls.
 - The campfire cooking spot and updraft are on the fire itself, and the Construct Outpost (which has no fire) no longer offers a cooking spot.
+- **Using things is more accurate.** The E prompt prefers what you are facing over something slightly closer beside or behind you, and pressing E acts on what is in front of you at that moment rather than what was there a split second earlier.
+- Melee swings that clip the side of a large enemy now land, instead of only counting when its centre is in front of you.
 
 ### Changed
 - **Armour looks like armour.** Each set now has its own pieces on your hero instead of only recolouring the tunic: the Soldier's set has a breastplate, gold-rimmed pauldrons, tassets, vambraces and greaves; Flamebreaker has dark spiked plates with glowing ember seams; Snowquill a quilted coat, fur mantle, cuffs and boots; Shadowstep crossed straps, a half-cape and wrappings; Skywarden white plate with a jade gem and feathered shoulders; Climber's a leather vest, rope coil, knee pads and spiked boots; and the Tidecaller, Coralguard, Abyssal, Hero's and Scuba sets each have their own too. Inventory and shop icons show the real pieces.
