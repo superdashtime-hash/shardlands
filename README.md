@@ -56,6 +56,6 @@ GitHub Pages: in the repository's **Settings > Pages**, set **Source** to *Deplo
 
 ## Versions
 
-The current release is **Alpha 1**. Changes are collected on the `dev` branch and listed in `CHANGELOG.md`, then shipped together as the next update (Alpha 2, Alpha 3, …) by merging into `main`, which is what GitHub Pages serves. Each release is tagged (`alpha-1`, `alpha-2`, …) and has a GitHub release with its notes.
+The current release is **Alpha 1**. Changes are collected on the `dev` branch and listed in `CHANGELOG.md`, then shipped together as the next update (Alpha 2, Alpha 3, …) by merging into `main`, which is what GitHub Pages serves. Each release gets a tag (`alpha-1`, `alpha-2`, …) and a GitHub release with its changelog notes, made under **Releases > Draft a new release**.
 
 See `CLAUDE.md` for how the code is organised.

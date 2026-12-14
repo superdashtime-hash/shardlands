@@ -40,7 +40,7 @@ Hero model + action animations + vehicle HUD, bow models, 12 shields with durabi
 - The release name is `VERSION` in the game script, right after `KEY` (currently `'Alpha 1'`). Players see it on the title and pause screens.
 - `main` is the released game, and GitHub Pages serves it. Do not commit work straight to `main`.
 - Everyday work goes on the `dev` branch. Every change also adds a line under `## Unreleased` in `CHANGELOG.md`, written for players (New / Changed / Fixed).
-- Release only when the owner asks. Then, on `dev`: bump `VERSION` (Alpha 1 → Alpha 2 …), rename `## Unreleased` to `## Alpha N (date)` and add a fresh empty `## Unreleased` above it. Merge `dev` into `main`, tag the merge `alpha-N`, push `main` and the tag, and publish a GitHub release whose notes are that changelog section.
+- Release only when the owner asks. Then, on `dev`: bump `VERSION` (Alpha 1 → Alpha 2 …), rename `## Unreleased` to `## Alpha N (date)` and add a fresh empty `## Unreleased` above it. Merge `dev` into `main` and push `main`. The owner then publishes the release on GitHub (Releases > Draft a new release, new tag `alpha-N` on `main`, notes = that changelog section); Claude sessions cannot create tags or releases.
 - Never change `KEY` (the save key) in a release: every player's save would vanish. If the save format changes, migrate old saves in `applySave`.
 
 ## Working on it
