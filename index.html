@@ -3229,6 +3229,10 @@ function shieldBreak(){const s=curS();if(!s)return;const S=SHIELDS[s.id];shields
   let best=-1,bd=-1;shields.forEach((q,i)=>{const d=SHIELDS[q.id].def;if(d>bd){bd=d;best=i}});eqS=best;
   const p=PL;for(let k=0;k<3;k++)burst(p.x+Math.sin(p.yaw)*.6,p.y+1.3,p.z+Math.cos(p.yaw)*.6,S.c,10);burst(p.x,p.y+1.3,p.z,0xffffff,8);shakeT=.25;hitStop=.1;
   msg(`Your ${S.n} broke!`+(eqS>=0?` Switched to ${SHIELDS[shields[eqS].id].n}.`:''),2.2);if(eqS<0)p.guard=false;shHud(true)}
+function breakWeapon(){const w=curW();if(!w)return;const W=WP[w.id];weapons.splice(eq,1);
+  let best=-1,ba=-1;weapons.forEach((q,i)=>{const a=wAtk(q);if(a>ba){ba=a;best=i}});eq=best;
+  const p=PL;for(let k=0;k<3;k++)burst(p.x+Math.sin(p.yaw)*.6,p.y+1.2,p.z+Math.cos(p.yaw)*.6,W.c,10);burst(p.x,p.y+1.2,p.z,0xffffff,8);shakeT=.25;hitStop=.1;
+  msg(`Your ${W.n} broke!`+(eq>=0?` Switched to ${WP[weapons[eq].id].n}.`:''),2.2);refreshGear()}
 function shieldWear(q){const s=curS();if(!s)return;const w=1+Math.floor(q/4);s.dur-=w;shHud(true);if(s.dur<=0)shieldBreak();else if(s.dur<=SHIELDS[s.id].dur*.25&&!s.warned){s.warned=1;msg(`Your ${SHIELDS[s.id].n} is about to break!`,1.6)}}
 // block = wear + elemental effects; perfect parry = no wear
 defend=function(q,src,kx,kz){const p=PL,e=curE;
