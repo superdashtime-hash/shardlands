@@ -177,9 +177,10 @@ aside.det h3{margin:0;font:22px Marcellus,serif}aside.det p{margin:6px 0;color:#
       <span><kbd>E</kbd> interact · <kbd>Tab</kbd> pack</span><span><kbd>M</kbd> map · <kbd>1–6</kbd> weapons</span>
     </div>
     <div class="small">Best with keyboard and mouse. Your journey saves in this browser.</div>
+    <div class="small verTag"></div>
   </div></div>
   <div id="pause" class="screen" hidden><div class="card title"><h1 style="font-size:64px">Paused</h1>
-    <div class="btns" style="margin-top:20px"><button class="btn pri" id="bRes">Resume</button><button class="btn" id="bQuit">Save &amp; return to title</button><button class="btn" id="bGfx">Graphics: Auto</button></div></div></div>
+    <div class="btns" style="margin-top:20px"><button class="btn pri" id="bRes">Resume</button><button class="btn" id="bQuit">Save &amp; return to title</button><button class="btn" id="bGfx">Graphics: Auto</button></div><div class="small verTag" style="text-align:center;margin-top:14px"></div></div></div>
   <div id="dead" class="screen" hidden><div class="card"><h2>You have fallen</h2><p class="tag" id="deadT"></p><div class="btns"><button class="btn pri" id="bResp">Continue</button></div></div></div>
 </div>
 <style id="relicTheme">
@@ -411,6 +412,8 @@ const $=s=>document.querySelector(s);
 const clamp=(v,a,b)=>v<a?a:v>b?b:v,lerp=(a,b,t)=>a+(b-a)*t,sm01=t=>{t=clamp(t,0,1);return t*t*(3-2*t)};
 const frame=()=>new Promise(r=>setTimeout(r,0));
 const KEY='shardlands-sky-v2',DAYLEN=720,G=26;
+const VERSION='Alpha 1'; // the release name shown on the title and pause screens; bump it when an update ships
+document.querySelectorAll('.verTag').forEach(e=>e.textContent='Shardlands '+VERSION);
 let SEED=1337;
 
 /* ================= noise ================= */

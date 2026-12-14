@@ -54,4 +54,8 @@ GitHub Pages: in the repository's **Settings > Pages**, set **Source** to *Deplo
 
 `firebase.json` also configures Firebase Hosting to serve this folder (`firebase deploy --only hosting`).
 
+## Versions
+
+The current release is **Alpha 1**. Changes are collected on the `dev` branch and listed in `CHANGELOG.md`, then shipped together as the next update (Alpha 2, Alpha 3, …) by merging into `main`, which is what GitHub Pages serves. Each release is tagged (`alpha-1`, `alpha-2`, …) and has a GitHub release with its notes.
+
 See `CLAUDE.md` for how the code is organised.
