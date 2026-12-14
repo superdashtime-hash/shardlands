@@ -7,7 +7,14 @@ Player-facing notes for each Shardlands release. Work in progress is listed unde
 ### New
 - The tutorial now continues into the **Shrine of Binding**: enter it, learn the Tether, lift something with it, and clear the shrine. Journeys that already finished the tutorial are not affected.
 
+### Fixed
+- **Monster camps no longer have invisible walls.** Every camp carried the hidden colliders of the original Bramblin camp (a ring of stakes and a tent roof), even camps that look nothing like it. They are gone.
+- Camp structures now block you where they look solid and nowhere else: tents are shaped like tents, the shipwreck's collision is no longer turned sideways, the igloo is dome-shaped, the hawk spires taper, and ice spikes, snow mounds and the cauldron are solid.
+- Monsters no longer spawn inside camp tents, huts or walls.
+- The campfire cooking spot and updraft are on the fire itself, and the Construct Outpost (which has no fire) no longer offers a cooking spot.
+
 ### Changed
+- Camp designs: the Skull Fort has a solid log wall with rails, Bog Stilt-Huts have porches you can climb up to by ladder and walk under, tents and the igloo have doorways, and Wrecker's Cove has a proper beached hull.
 - Daytime is less glaring: the midday sun and sky light are softer and the horizon haze is less white. Dawn, dusk and night are unchanged.
 - You start knowing only the **Basic Car** blueprint. The Glider Plane, Helicopter and Sailboat are now found in the open chests beside monster camps (the Sailboat also in the sunken coral chest). Existing journeys lose these three free starter blueprints; blueprints you earned are kept.
 - Blueprints can only be learned once you have **Autobuild**. A blueprint found before then is salvaged into an Energy Charge, and the trader's blueprints wait until you have it. Camp chests refill with each Crimson Moon, so nothing is lost for good.
