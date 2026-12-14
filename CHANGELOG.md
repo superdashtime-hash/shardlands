@@ -4,6 +4,9 @@ Player-facing notes for each Shardlands release. Work in progress is listed unde
 
 ## Unreleased (next: Alpha 1.0.1)
 
+### New
+- The tutorial now continues into the **Shrine of Binding**: enter it, learn the Tether, lift something with it, and clear the shrine. Journeys that already finished the tutorial are not affected.
+
 ### Changed
 - Daytime is less glaring: the midday sun and sky light are softer and the horizon haze is less white. Dawn, dusk and night are unchanged.
 - You start knowing only the **Basic Car** blueprint. The Glider Plane, Helicopter and Sailboat are now found in monster camp chests instead. Existing journeys lose these three free starter blueprints; blueprints you earned are kept.
