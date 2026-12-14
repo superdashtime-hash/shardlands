@@ -37,7 +37,7 @@ Hero model + action animations + vehicle HUD, bow models, 12 shields with durabi
 - Firestore: one doc per player, `saves/{uid}` = `{data: <the localStorage save string>, ts, v, updated}`. Rules in `firestore.rules`; `firebase.json` deploys them.
 
 ## Versions and releases
-- The release name is `VERSION` in the game script, right after `KEY` (currently `'Alpha 1'`). Players see it on the title and pause screens.
+- The release name is `VERSION` in the game script, right after `KEY` (currently `'Alpha 1.0.1'`). Players see it on the title and pause screens.
 - `main` is the released game, and GitHub Pages serves it. Do not commit work straight to `main`.
 - Everyday work goes on the `dev` branch. Every change also adds a line under `## Unreleased` in `CHANGELOG.md`, written for players (New / Changed / Fixed).
 - Release only when the owner asks. Then, on `dev`: bump `VERSION` to the name the owner gives (e.g. Alpha 1 → Alpha 1.0.1 → Alpha 2), rename `## Unreleased` to `## Alpha N (date)` and add a fresh empty `## Unreleased` above it. Merge `dev` into `main` and push `main`. The owner then publishes the release on GitHub (Releases > Draft a new release, new tag `alpha-N` on `main`, notes = that changelog section); Claude sessions cannot create tags or releases.

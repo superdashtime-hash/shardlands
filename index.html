@@ -412,7 +412,7 @@ const $=s=>document.querySelector(s);
 const clamp=(v,a,b)=>v<a?a:v>b?b:v,lerp=(a,b,t)=>a+(b-a)*t,sm01=t=>{t=clamp(t,0,1);return t*t*(3-2*t)};
 const frame=()=>new Promise(r=>setTimeout(r,0));
 const KEY='shardlands-sky-v2',DAYLEN=720,G=26;
-const VERSION='Alpha 1'; // the release name shown on the title and pause screens; bump it when an update ships
+const VERSION='Alpha 1.0.1'; // the release name shown on the title and pause screens; bump it when an update ships
 document.querySelectorAll('.verTag').forEach(e=>e.textContent='Shardlands '+VERSION);
 let SEED=1337;
 

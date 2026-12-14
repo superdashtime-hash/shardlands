@@ -2,7 +2,11 @@
 
 Player-facing notes for each Shardlands release. Work in progress is listed under **Unreleased** and ships together in the next update.
 
-## Unreleased (next: Alpha 1.0.1)
+## Unreleased
+
+Nothing yet.
+
+## Alpha 1.0.1 (2026-12-14)
 
 ### New
 - The tutorial now continues into the **Shrine of Binding**: enter it, learn the Tether, lift something with it, and clear the shrine. Journeys that already finished the tutorial are not affected.
