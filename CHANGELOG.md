@@ -2,9 +2,12 @@
 
 Player-facing notes for each Shardlands release. Work in progress is listed under **Unreleased** and ships together in the next update.
 
-## Unreleased (next: Alpha 2)
+## Unreleased (next: Alpha 1.0.1)
 
-_Nothing yet._
+### Changed
+- Daytime is less glaring: the midday sun and sky light are softer and the horizon haze is less white. Dawn, dusk and night are unchanged.
+- You start knowing only the **Basic Car** blueprint. The Glider Plane, Helicopter and Sailboat are now found in monster camp chests instead. Existing journeys lose these three free starter blueprints; blueprints you earned are kept.
+- Blueprints can only be learned once you have **Autobuild**. A blueprint found before then is salvaged into an Energy Charge, and the trader's blueprints wait until you have it. Camp chests refill with each Crimson Moon, so nothing is lost for good.
 
 ## Alpha 1 (2026-12-14)
 
