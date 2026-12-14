@@ -4088,9 +4088,23 @@ function updateCombatInput(rdt){const p=PL;const b=bestBow();if(FISH.st){p.aim=f
   if(p.aim)bowDraw(p,b,rdt);else{if(p.drawing){p.drawing=false;p.draw=0}if(pressed.m0){if(flurry)doFlurry();else swing()}}
   p.shotCd=(p.shotCd||0)-rdt}
 let tHover=null;
+// is the straight line from a to b free of terrain, shrine walls and solid props? (stops short of b by `skip` metres)
+function losClear(a,b,skip){const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z,L=Math.hypot(dx,dy,dz),end=L-(skip||0);if(end<=0)return true;const n=Math.ceil(end/.35);
+  for(let i=1;i<=n;i++){const t=Math.min(end,i*.35)/L,x=a.x+dx*t,y=a.y+dy*t,z=a.z+dz*t;if(groundContact(x,z,y))return false;
+    if(!INSIDE)for(const o of circlesNear(x,z)){if(o.r<.25||y>cTop(o,x,z)||y<o.bot)continue;if(cDist(o,x,z)<0)return false}}return true}
+// a held object follows the aim point as a body: it is steered by velocity and stopped by the ground, walls, props and other objects (which it can push)
+const ZERO_I=[0,0,0,0,0,0,0,0,0];
+function heldMove(c,tx,ty,tz,dt){if(dt<=0)return;const k=Math.min(1,dt*10)/dt;let vx=(tx-c.x)*k,vy=(ty-c.y)*k,vz=(tz-c.z)*k;const sp=Math.hypot(vx,vy,vz),MX=20;if(sp>MX){vx*=MX/sp;vy*=MX/sp;vz*=MX/sp}
+  const x0=c.x,y0=c.y,z0=c.z,n=clamp(Math.ceil(Math.min(sp,MX)*dt/.1),1,8),h=dt/n;c.held=false;
+  try{for(let s=0;s<n;s++){c.vx=vx;c.vy=vy;c.vz=vz;c.wx=c.wy=c.wz=0;c._Iw=ZERO_I;const cts=gatherContacts(c);
+      // the world stops it without friction, so it slides along floors and walls; other objects get a real contact and are pushed
+      for(let it=0;it<4;it++)for(const ct of cts){if(ct.other){resolveContact(c,ct,h);continue}const vn=c.vx*ct.n.x+c.vy*ct.n.y+c.vz*ct.n.z,need=Math.max(0,ct.pen-.01)*.5/h;if(vn<need){const dv=need-vn;c.vx+=ct.n.x*dv;c.vy+=ct.n.y*dv;c.vz+=ct.n.z*dv}}
+      c.wx=c.wy=c.wz=0;c.x+=c.vx*h;c.y+=c.vy*h;c.z+=c.vz*h}}finally{c.held=true}
+  if(!INSIDE){c.x=clamp(c.x,-LIM,LIM);c.z=clamp(c.z,-LIM,LIM)}
+  c.vx=(c.x-x0)/dt;c.vy=(c.y-y0)/dt;c.vz=(c.z-z0)/dt;c.wx=c.wy=c.wz=0}
 function updateTether(rdt){const p=PL;
   if(pressed.KeyZ)undoGlue();
-  if(!held){const r=rayContrap(camPos,camDir,34);if((tHover&&tHover.c)!==(r&&r.c)){if(tHover&&contraps.includes(tHover.c))tint(tHover.c,0);if(r)tint(r.c,.35)}tHover=r;
+  if(!held){let r=rayContrap(camPos,camDir,34);if(r&&!losClear(V(camPos.x,camPos.y,camPos.z),V(camPos.x+camDir.x*r.t,camPos.y+camDir.y*r.t,camPos.z+camDir.z*r.t),.15))r=null;if((tHover&&tHover.c)!==(r&&r.c)){if(tHover&&contraps.includes(tHover.c))tint(tHover.c,0);if(r)tint(r.c,.35)}tHover=r;
     if(r)tetherHint(`${PARTS[r.p.type].n}${r.c.parts.length>1?` · machine of ${r.c.parts.length}`:''} — hold left click to grab`);else tetherHint('Aim at a part · B blueprints · Z undo');
     if(pressed.m0&&r&&r.c.kin){msg('It is fixed in place',1)}else if(pressed.m0&&r){const hp={x:camPos.x+camDir.x*r.t,y:camPos.y+camDir.y*r.t,z:camPos.z+camDir.z*r.t};held={c:r.c,p:r.p,d:r.t,off:{x:r.c.x-hp.x,y:r.c.y-hp.y,z:r.c.z-hp.z},touch:null};r.c.held=true;r.c.sleep=false;if(p.support===r.c)p.support=null;if(p.steer===r.c)p.steer=null;tint(r.c,.75)}
     beam.visible=false;return}
@@ -4099,8 +4113,8 @@ function updateTether(rdt){const p=PL;
   if(pressed.KeyX&&c.parts.length>1){const part=held.p;const n=splitParts(c,[part]);if(n){tint(c,0);c.held=false;held.c=n;n.held=true;held.p=n.parts[0];held.off={x:0,y:0,z:0};tint(n,.75);msg('Detached',1)}return}
   if(keys.ArrowUp)held.off.y+=rdt*4;if(keys.ArrowDown)held.off.y-=rdt*4;
   const tx=camPos.x+camDir.x*held.d+held.off.x,ty=camPos.y+camDir.y*held.d+held.off.y,tz=camPos.z+camDir.z*held.d+held.off.z;
-  {const k=Math.min(1,rdt*10),nx=c.x+(tx-c.x)*k,ny=c.y+(ty-c.y)*k,nz=c.z+(tz-c.z)*k;c.vx=(nx-c.x)/Math.max(rdt,1e-3);c.vy=(ny-c.y)/Math.max(rdt,1e-3);c.vz=(nz-c.z)/Math.max(rdt,1e-3);c.x=nx;c.y=ny;c.z=nz;c.wx=c.wy=c.wz=0;
-    let pen=0;for(const pt of bodyPoints(c)){const g=groundContact(pt.p.x,pt.p.z,pt.p.y);if(g&&g.n.y>.5)pen=Math.max(pen,g.pen/g.n.y)}if(pen>0)c.y+=pen}
+  heldMove(c,tx,ty,tz,rdt);
+  {const from=V(p.x,p.y+1.3,p.z);if(!losClear(from,V(c.x,c.y,c.z),c.rad+.3)){held.blockT=(held.blockT||0)+rdt;if(held.blockT>.5){msg('Something is in the way. The tether lets go.',1.4);releaseHeld();return}}else held.blockT=0}
   if(Math.hypot(c.x-p.x,c.z-p.z)>34){releaseHeld();return}
   c.g.position.set(c.x,c.y,c.z);c.g.quaternion.set(c.q.x,c.q.y,c.q.z,c.q.w);
   const t=touching(c),to=t&&t.o;if(to!==held.touch){if(held.touch&&contraps.includes(held.touch))tint(held.touch,0);if(to)tint(to,1);held.touch=to}
@@ -4129,6 +4143,18 @@ function activateDevices(){const c=myMachine();
 
 /* ================= enemies update ================= */
 function eGround(e){return e.isl!==undefined?islands[e.isl].y:terrainH(e.x,e.z)}
+// keep a creature out of solid things: world colliders (rocks, walls, trees, camp structures) and physics objects (crates, carts, machines)
+function entSolids(e,dt){const r=e.r*.9;let hit=false;
+  if(!INSIDE)for(const o of circlesNear(e.x,e.z)){if(e.y>=cTop(o,e.x,e.z)-.5||e.y+e.h<o.bot)continue;const P=cPush(o,e.x,e.z,r);if(P){e.x=P[0];e.z=P[1];hit=true}}
+  for(const c of contraps){if(c.dirty||Math.abs(c.x-e.x)>c.rad+r+.5||Math.abs(c.z-e.z)>c.rad+r+.5||c.y-c.rad>e.y+e.h||c.y+c.rad<e.y)continue;
+    for(const p of c.parts){const cen=partWorld(c,p),ax=partAxes(c,p),h=[p.hx,p.hy,p.hz],P=V(e.x,clamp(cen.y,e.y+.35,e.y+Math.max(.4,e.h)),e.z),d=vSub(P,cen);
+      let qx=cen.x,qy=cen.y,qz=cen.z;for(let i=0;i<3;i++){const l=clamp(vDot(d,ax[i]),-h[i],h[i]);qx+=ax[i].x*l;qy+=ax[i].y*l;qz+=ax[i].z*l}
+      if(Math.abs(qy-P.y)>.3)continue;let nx=P.x-qx,nz=P.z-qz,dd=Math.hypot(nx,nz),pen;
+      if(dd<1e-3){nx=P.x-cen.x;nz=P.z-cen.z;dd=Math.hypot(nx,nz)||1;if(dd<1e-3){nx=1;nz=0;dd=1}pen=r*.5}else{if(dd>=r)continue;pen=r-dd}
+      nx/=dd;nz/=dd;e.x+=nx*pen;e.z+=nz*pen;hit=true;
+      // light, loose objects get shoved; heavy, fixed, frozen or held ones hold their ground
+      if(!c.kin&&!c.held&&!(c.stasis>0)&&!(c.freeze>0)&&dt>0){const k=clamp(2.5/(2.5+c.mass),0,.5);if(k>.05){c.sleep=false;c.vx-=nx*pen*k/dt*.4;c.vz-=nz*pen*k/dt*.4}}}}
+  if(hit&&e.wd)e.wd=null;return hit}
 function updateEnemies(dt){const now=performance.now();
   for(const e of [...enemies]){curE=e;const dx=PL.x-e.x,dz=PL.z-e.z,dy=PL.y-e.y,d=Math.hypot(dx,dz)||.01;
     if(e.tut){tutDummy(e,dt,dx,dz,d);continue}if(d>230&&!e.trial&&!e.sageT&&e.kind!=='king'&&!e.anchor&&!e.camp&&e.isl===undefined){removeEnemy(e);continue}
@@ -4150,11 +4176,11 @@ function updateEnemies(dt){const now=performance.now();
       else if(e.state==='wind'){e.yaw=la(e.yaw,Math.atan2(dx,dz),dt*6);e.stT-=dt;if(e.stT<=0){if(d<2.3+e.r&&Math.abs(dy)<2.2)dmgPlayer(e.dmg,(e.kind==='bram'?'a Bramblin':'a construct'),dx/d,dz/d);e.state='rec';e.stT=.6;e.atkCd=1.1;e.swingT=.3}}
       else if(e.state==='rec'){e.stT-=dt;if(e.stT<=0)e.state='chase'}}
     // move
-    if(e.vx){const kx=e.x+e.vx*dt,kz=e.z+e.vz*dt;let ok=true;if(e.isl!==undefined){const I=islands[e.isl];if(Math.hypot(kx-I.x,kz-I.z)>I.R-1)ok=false}else if(!INSIDE){const h=terrainH(kx,kz);if(h<WL-.2||h-e.y>1)ok=false}if(ok){e.x=kx;e.z=kz}else{e.vx=e.vz=0}e.vx*=Math.pow(.02,dt);e.vz*=Math.pow(.02,dt);if(Math.abs(e.vx)<.05)e.vx=e.vz=0}
+    if(e.vx){const ns=Math.max(1,Math.ceil(Math.hypot(e.vx,e.vz)*dt/.25));for(let si=0;si<ns;si++){const kx=e.x+e.vx*dt/ns,kz=e.z+e.vz*dt/ns;let ok=true;if(e.isl!==undefined){const I=islands[e.isl];if(Math.hypot(kx-I.x,kz-I.z)>I.R-1)ok=false}else{const h=terrainH(kx,kz);if(!INSIDE&&h<WL-.2||h-e.y>1)ok=false}if(ok){e.x=kx;e.z=kz;if(e.kind!=='king')entSolids(e,dt)}else{e.vx=e.vz=0;break}}e.vx*=Math.pow(.02,dt);e.vz*=Math.pow(.02,dt);if(Math.abs(e.vx)<.05)e.vx=e.vz=0}
     if(sp){const nx=e.x+mvx*sp*dt,nz=e.z+mvz*sp*dt;let ok=true;if(e.isl!==undefined){const I=islands[e.isl];if(Math.hypot(nx-I.x,nz-I.z)>I.R-1.2)ok=false}else if(!e.fly){const h=terrainH(nx,nz);if((e.amph?h<WL-2.5:h<WL-.2)||Math.abs(h-e.y)>1.2&&e.vy===0)ok=false}e.blocked=!ok;
       if(ok){e.x=nx;e.z=nz}else if(e.wd)e.wd=null;e.yaw=la(e.yaw,Math.atan2(mvx,mvz),dt*8)}
     // solid world & crowd
-    if(e.kind!=='king'){for(const o of circlesNear(e.x,e.z)){if(e.y>=cTop(o,e.x,e.z)-.5||e.y+e.h<o.bot)continue;const P=cPush(o,e.x,e.z,e.r*.75);if(P){e.x=P[0];e.z=P[1];if(e.wd)e.wd=null}}
+    if(e.kind!=='king'){entSolids(e,dt);
       for(const q of enemies){if(q===e||q.kind==='king'||Math.abs(e.y-q.y)>2)continue;const dx=e.x-q.x,dz=e.z-q.z,dd=Math.hypot(dx,dz),rr=(e.r+q.r)*.8;if(dd<rr){const ux=dd>1e-3?dx/dd:Math.random()-.5,uz=dd>1e-3?dz/dd:Math.random()-.5,push=(rr-dd)*.5;e.x+=ux*push;e.z+=uz*push;q.x-=ux*push;q.z-=uz*push}}}
     // separation from player
     if(d<e.r+.4&&Math.abs(dy)<1.6){const push=(e.r+.4-d);e.x-=dx/d*push;e.z-=dz/d*push}
