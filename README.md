@@ -1,7 +1,55 @@
 # Shardlands
 
-Open `index.html` in a modern browser (Chrome, Edge, Firefox) to play. An internet connection is needed the first time so the browser can fetch Three.js and the fonts.
+A 3D third-person open-world action-adventure that runs in the browser.
 
-For local development: `python3 -m http.server` in this folder, then visit http://localhost:8000.
+## Play
+
+Serve the folder and open it in a modern browser (Chrome, Edge, Firefox):
+
+```bash
+python3 -m http.server
+```
+
+Then visit http://localhost:8000. An internet connection is needed the first time so the browser can fetch Three.js and the fonts.
+
+Opening `index.html` straight from disk also works, but sign-in needs the game served over http(s).
+
+## Accounts and cloud saves (Firebase)
+
+Players can sign in with Google or with email and password from **Account** on the title screen or the pause menu. While signed in, the journey is saved to Firestore as well as to the browser, so it can be continued on another device. Without Firebase settings the game works exactly as before, saving only in the browser.
+
+One-time setup:
+
+1. Create a project at https://console.firebase.google.com.
+2. **Authentication > Sign-in method**: enable **Google** and **Email/Password**.
+3. **Firestore Database**: create a database (production mode is fine; the rules below lock it down).
+4. **Project settings > Your apps**: add a **Web app** and copy its `firebaseConfig` values.
+5. In `index.html`, fill in `window.SHARDLANDS_FIREBASE` near the top of the file (`apiKey`, `authDomain`, `projectId`, `appId`). These values are public by design; the security rules are what protect the data.
+6. Deploy the security rules, either by pasting `firestore.rules` into **Firestore > Rules** in the console, or with the Firebase CLI:
+
+   ```bash
+   npm install -g firebase-tools
+   ```
+
+   ```bash
+   firebase login
+   ```
+
+   ```bash
+   firebase deploy --only firestore:rules --project YOUR_PROJECT_ID
+   ```
+
+7. **Authentication > Settings > Authorized domains**: `localhost` is allowed by default. Add any domain you host the game on (for example `yourname.github.io`).
+
+How sync works:
+
+- Each player's save is one document, `saves/{uid}`, holding the same JSON the game keeps in `localStorage`, plus a timestamp.
+- Saves are uploaded at most every 20 seconds while playing, and straight away when pausing, returning to the title or leaving the tab.
+- On sign-in the newer copy wins. On the title screen a newer cloud journey is loaded into **Continue**. Mid-game the player is asked before anything is replaced. A replaced local journey is kept in `localStorage` under `shardlands-sky-v2-backup`.
+- A journey saved in this browser by a different account is never copied into another account automatically.
+
+## Hosting
+
+`firebase.json` also configures Firebase Hosting to serve this folder (`firebase deploy --only hosting`). GitHub Pages works too; add the Pages domain to the authorized domains.
 
 See `CLAUDE.md` for how the code is organised.

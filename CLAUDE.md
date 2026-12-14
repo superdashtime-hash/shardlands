@@ -28,7 +28,13 @@ The last section, `/* ================= loop ================= */`, holds the ma
 - Collisions: `gAdd(o)` adds a collider; helpers `circCol(x,z,y,r,h,opts)` and `boxCol(x,z,y,w,d,h,rotY,opts)`; `groundAt(x,z,y)` finds what you stand on. Visual geometry must match its collider (players have reported clipping before).
 
 ## Systems added recently (newest last)
-Hero model + action animations + vehicle HUD, bow models, 12 shields with durability (parry = no wear), spawn tutorial with training dummy, Crimson Moon (every 6–12 days all defeated monsters return and chests refill), fishing, cooking v2 (23 recipes, timed buffs, elixirs), 9 monster camp types with locked camp chests, armour resist fixes, tower balcony/floor colliders.
+Hero model + action animations + vehicle HUD, bow models, 12 shields with durability (parry = no wear), spawn tutorial with training dummy, Crimson Moon (every 6–12 days all defeated monsters return and chests refill), fishing, cooking v2 (23 recipes, timed buffs, elixirs), 9 monster camp types with locked camp chests, armour resist fixes, tower balcony/floor colliders, accounts + cloud saves (Firebase).
+
+## Accounts and cloud saves (Firebase)
+- Config: `window.SHARDLANDS_FIREBASE` in the small `<script>` before Three.js. Empty `apiKey` = local saves only, and the Account screen says cloud saves are not set up.
+- A `<script type="module">` loads the Firebase v10 SDK from gstatic and exposes `window.SLCloud` (`enabled`, `status`, `user`, `on(cb)`, `google()`, `emailIn/emailUp(email,pw)`, `reset(email)`, `signOut()`, `pull()`, `push(data,ts)`). Module scripts run after the game script, so the game listens for the `slcloud` event.
+- Game side: section `cloud accounts: sign-in screen and Firestore save sync`. It wraps `save` (stamps `KEY+'-ts'`, queues an upload), `setPause` and `startGame`, and adds the `#acct` screen plus Account buttons on the title and pause menus.
+- Firestore: one doc per player, `saves/{uid}` = `{data: <the localStorage save string>, ts, v, updated}`. Rules in `firestore.rules`; `firebase.json` deploys them.
 
 ## Working on it
 - After editing, syntax-check the game script:

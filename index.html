@@ -373,6 +373,36 @@ body.touch #fishUI{bottom:auto;top:90px}
 #cookBook .rc{display:grid;grid-template-columns:200px 1fr;gap:2px 10px;padding:5px 2px;border-bottom:1px solid rgba(201,162,90,.15);font-size:13px;color:#a8a090}#cookBook .rc b{color:#8a8478}#cookBook .rc.got b{color:#f0dfb0}#cookBook .rc small{grid-column:1/-1;color:#b8ae98}
 #cookBook .gly{width:14px;height:14px;vertical-align:-2px}
 </style>
+<script>
+/* Firebase project settings for accounts and cloud saves. Paste the values from
+   Firebase console > Project settings > Your apps > Web app. These keys are public
+   by design; access is controlled by firestore.rules. Leave apiKey empty to play
+   with local saves only. */
+window.SHARDLANDS_FIREBASE={apiKey:"",authDomain:"",projectId:"",appId:""};
+</script>
+<script type="module">
+/* ================= cloud: Firebase Auth + Firestore (loaded as a module, read by the game through window.SLCloud) ================= */
+const C=window.SHARDLANDS_FIREBASE||{};
+const api=window.SLCloud={enabled:false,status:'loading',user:null,error:'',subs:new Set(),
+  on(f){this.subs.add(f);try{f(this)}catch(e){console.error(e)}},emit(){for(const f of this.subs)try{f(this)}catch(e){console.error(e)}}};
+window.dispatchEvent(new Event('slcloud'));
+if(!C.apiKey||!C.projectId){api.status='unconfigured';api.emit()}
+else try{
+  const B='https://www.gstatic.com/firebasejs/10.12.2/';
+  const [{initializeApp},A,F]=await Promise.all([import(B+'firebase-app.js'),import(B+'firebase-auth.js'),import(B+'firebase-firestore.js')]);
+  const app=initializeApp(C),auth=A.getAuth(app),db=F.getFirestore(app);
+  const ref=()=>F.doc(db,'saves',auth.currentUser.uid);
+  Object.assign(api,{enabled:true,status:'ready',
+    google:()=>A.signInWithPopup(auth,new A.GoogleAuthProvider()),
+    emailIn:(e,p)=>A.signInWithEmailAndPassword(auth,e,p),
+    emailUp:(e,p)=>A.createUserWithEmailAndPassword(auth,e,p),
+    reset:e=>A.sendPasswordResetEmail(auth,e),
+    signOut:()=>A.signOut(auth),
+    pull:async()=>{const s=await F.getDoc(ref());return s.exists()?s.data():null},
+    push:(data,ts)=>F.setDoc(ref(),{data,ts,v:1,updated:F.serverTimestamp()})});
+  A.onAuthStateChanged(auth,u=>{api.user=u?{uid:u.uid,name:u.displayName||u.email||'Traveller',email:u.email||''}:null;api.emit()});
+}catch(e){api.status='error';api.error=String(e&&e.message||e);console.warn('Shardlands cloud saves unavailable:',e);api.emit()}
+</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 {
@@ -4838,6 +4868,106 @@ campModel=function(c){const type=campType(c),g=new THREE.Group(),T=(col,tk)=>too
   g.position.set(c.x,c.y,c.z);return g};
 // loot tables for every type and tier
 for(const k in CAMPT)for(let t=1;t<=4;t++){const L=CAMPT[k].loot;LOOT['camp_'+k+'_'+t]=[[L[0],1+t],[L[1],t>=2?2:1],[L[2],L[2]==='arrows'?5+t*4:1],['amber',t],...(t>=3?[[t>=4?'ruby':'hornB',1]]:[]),...(k==='relic'?[['core',t]]:[])]}
+
+/* ================= cloud accounts: sign-in screen and Firestore save sync ================= */
+{
+const TSK=KEY+'-ts',BAK=KEY+'-backup',OWN=KEY+'-owner',MAXB=900000;
+const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}},lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+const CL=()=>window.SLCloud&&SLCloud.enabled?SLCloud:null,ME=()=>{const c=CL();return c&&c.user};
+let lastPush=0,pushT=0,lastSent='',prevUid=null,conflict=null,stat='',statBad=false,foreign=false;
+const when=ts=>ts?new Date(ts).toLocaleString([], {dateStyle:'medium',timeStyle:'short'}):'an unknown time';
+const ERR={'auth/invalid-credential':'That email and password do not match.','auth/wrong-password':'That email and password do not match.','auth/user-not-found':'No account uses that email.','auth/invalid-email':'That email address is not valid.','auth/email-already-in-use':'An account already uses that email. Sign in instead.','auth/weak-password':'Use a password of at least 6 characters.','auth/missing-password':'Enter your password.','auth/popup-closed-by-user':'The sign-in window was closed.','auth/cancelled-popup-request':'The sign-in window was closed.','auth/popup-blocked':'The browser blocked the sign-in window. Allow pop-ups for this page.','auth/unauthorized-domain':'This address is not allowed to sign in. Add it under Authentication > Settings > Authorized domains, or play from http://localhost.','auth/operation-not-supported-in-this-environment':'Sign-in needs the game served over http(s), not opened as a file. Run python3 -m http.server and visit http://localhost:8000.','auth/operation-not-allowed':'This sign-in method is turned off in the Firebase console.','auth/network-request-failed':'No connection. Your journey still saves in this browser.','auth/too-many-requests':'Too many attempts. Wait a moment and try again.','permission-denied':'The cloud refused this save. Check that firestore.rules is deployed.','unavailable':'The cloud is unreachable right now. Your journey still saves in this browser.'};
+const nice=e=>{const c=String(e&&e.code||'');if(/api-key|invalid-api-key|configuration-not-found/.test(c))return 'The Firebase settings in index.html are not valid. Copy them again from the Firebase console.';return ERR[c]||(e&&e.message)||String(e)};
+
+/* ---- screen ---- */
+const css=document.createElement('style');css.textContent=`
+#acct [hidden]{display:none!important}
+#acct{overflow:auto;padding:12px 0}
+#acct .card{max-height:none;margin:auto;width:min(460px,94vw);text-align:left;background:rgba(12,20,22,.94);border:1px solid var(--line);border-radius:16px;padding:20px 24px;box-shadow:0 0 0 1px rgba(125,255,200,.08) inset,0 18px 40px rgba(0,0,0,.5)}
+#acct h2{text-align:center;margin:0 0 4px;font-family:Cinzel,Marcellus,serif;letter-spacing:.06em;color:var(--gold)}
+#acct .tag{text-align:center;margin:4px auto 14px}
+#acct .acF{display:grid;gap:8px}
+#acct input{width:100%;min-height:42px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:rgba(4,10,12,.7);color:var(--ink);font:600 15px Nunito;user-select:text;-webkit-user-select:text;outline:none}
+#acct input:focus{border-color:var(--jade);box-shadow:0 0 0 2px rgba(125,255,200,.18)}
+#acct .btns{margin-top:10px}#acct .btn{flex:1 1 auto}
+#acct .acOr{display:flex;align-items:center;gap:10px;margin:12px 0 4px;color:#8fa39a;font:700 12px Nunito;letter-spacing:.14em;text-transform:uppercase}
+#acct .acOr::before,#acct .acOr::after{content:'';flex:1;height:1px;background:var(--line)}
+#acct .acLnk{background:none;border:0;padding:4px 0;color:var(--jade);font:700 13px Nunito;justify-self:start}
+#acct .acWho{text-align:center;font:600 15px Nunito}#acct .acWho b{color:var(--jade)}
+#acct .acBox{margin-top:12px;padding:10px 12px;border:1px solid rgba(242,211,138,.45);border-radius:12px;background:rgba(242,211,138,.07);font:600 14px Nunito}
+#acMsg{min-height:20px;text-align:center}#acMsg.bad{color:#ff9a8a}
+#acLine{margin-top:8px}`;
+document.head.appendChild(css);
+const sc=document.createElement('div');sc.id='acct';sc.className='screen';sc.hidden=true;sc.style.zIndex=9;
+sc.innerHTML=`<div class="card"><h2>Traveller's Ledger</h2><p class="tag" id="acSub">Sign in to keep your journey in the cloud and carry it on from any device.</p>
+<div id="acOff" class="acF"></div>
+<div id="acOut" class="acF" hidden><button class="btn pri" id="acG">Sign in with Google</button><div class="acOr">or use email</div>
+<input id="acE" type="email" placeholder="Email" autocomplete="email" spellcheck="false"><input id="acP" type="password" placeholder="Password (6+ characters)" autocomplete="current-password">
+<div class="btns" style="margin-top:2px"><button class="btn" id="acIn">Sign in</button><button class="btn" id="acUp">Create account</button></div><button class="acLnk" id="acFg">Forgot your password?</button></div>
+<div id="acOn" class="acF" hidden><div class="acWho">Signed in as <b id="acName"></b></div><div class="btns"><button class="btn" id="acSync">Save to the cloud now</button><button class="btn" id="acOutB">Sign out</button></div></div>
+<div id="acConf" class="acBox" hidden><div id="acConfT"></div><div class="btns"><button class="btn pri" id="acUseC">Load the cloud journey</button><button class="btn" id="acUseL">Keep this one</button></div></div>
+<p class="small" id="acMsg"></p><div class="btns"><button class="btn" id="acClose">Close</button></div></div>`;
+$('#app').appendChild(sc);
+const tb=document.createElement('button');tb.className='btn';tb.id='bAcct';tb.textContent='Account';$('#bGfx2').before(tb);
+const pb=document.createElement('button');pb.className='btn';pb.id='bAcct2';pb.textContent='Account';$('#bQuit').before(pb);
+const line=document.createElement('div');line.className='small';line.id='acLine';$('#title .btns').after(line);
+const setStat=(t,bad)=>{stat=t;statBad=!!bad;render()};
+
+function render(){const c=window.SLCloud,u=ME();
+  $('#acOff').hidden=!!CL();$('#acOut').hidden=!CL()||!!u;$('#acOn').hidden=!u;
+  if(!CL())$('#acOff').innerHTML=`<p class="small" style="text-align:center">${!c||c.status==='loading'?'Connecting to the cloud…':c.status==='unconfigured'?'Cloud saves are not set up for this copy of the game. Add your Firebase settings to <code>index.html</code> (see README). Your journey still saves in this browser.':'The cloud could not be reached. Your journey still saves in this browser.'}</p>`;
+  if(u)$('#acName').textContent=u.name;
+  $('#acConf').hidden=!conflict;if(conflict)$('#acConfT').textContent=`A different journey is saved in the cloud (last saved ${when(conflict.ts)}). Load it? Your progress in this session will be replaced. Keep this one to overwrite the cloud copy instead.`;
+  $('#acMsg').textContent=stat;$('#acMsg').classList.toggle('bad',statBad);
+  line.textContent=u?`Cloud save on · ${u.name}`:CL()?'Sign in under Account to save your journey to the cloud.':'Your journey saves in this browser.';}
+const isOpen=()=>!sc.hidden;
+function openAcct(){sc.hidden=false;render();const e=$('#acE');if(e&&!$('#acOut').hidden&&!TOUCHY())setTimeout(()=>e.focus(),50)}
+function closeAcct(){sc.hidden=true;if(document.activeElement&&sc.contains(document.activeElement))document.activeElement.blur()}
+tb.onclick=openAcct;pb.onclick=openAcct;$('#acClose').onclick=closeAcct;
+// keep typing out of the game's key handlers while the screen is open
+for(const t of ['keydown','keyup'])addEventListener(t,e=>{if(!isOpen())return;if(t==='keydown'&&e.code==='Escape'){e.preventDefault();closeAcct()}else if(t==='keydown'&&e.code==='Enter'&&document.activeElement&&document.activeElement.tagName==='INPUT'){e.preventDefault();$('#acIn').click()}e.stopImmediatePropagation()},true);
+
+async function act(btn,fn,okMsg){const c=CL();if(!c)return;btn.disabled=true;setStat('Working…');try{await fn(c);if(okMsg)setStat(okMsg)}catch(e){setStat(nice(e),true)}btn.disabled=false}
+const creds=()=>[$('#acE').value.trim(),$('#acP').value];
+$('#acG').onclick=e=>act(e.currentTarget,c=>c.google());
+$('#acIn').onclick=e=>{const [m,p]=creds();if(!m||!p){setStat('Enter your email and password.',true);return}act(e.currentTarget,c=>c.emailIn(m,p))};
+$('#acUp').onclick=e=>{const [m,p]=creds();if(!m||!p){setStat('Choose an email and a password.',true);return}act(e.currentTarget,c=>c.emailUp(m,p))};
+$('#acFg').onclick=e=>{const [m]=creds();if(!m){setStat('Type your email above first.',true);return}act(e.currentTarget,c=>c.reset(m),'Password reset email sent. Check your inbox.')};
+$('#acOutB').onclick=e=>act(e.currentTarget,async c=>{if(state==='play')save();await pushNow();await c.signOut()},'Signed out. Your journey still saves in this browser.');
+$('#acSync').onclick=e=>act(e.currentTarget,async()=>{foreign=false;if(state==='play')save();const r=await pushNow();if(r==='same')setStat('The cloud copy is already up to date.')});
+$('#acUseC').onclick=()=>{const c=conflict;conflict=null;adopt(c);closeAcct()};
+$('#acUseL').onclick=e=>{conflict=null;foreign=false;act(e.currentTarget,async()=>{if(state==='play')save();await pushNow()})};
+
+/* ---- sync ---- */
+function stampLocal(){lsSet(TSK,String(Date.now()));const u=ME();if(u&&!foreign)lsSet(OWN,u.uid)}
+{const _s=save;save=function(){const r=_s.apply(this,arguments);if(state==='play'){stampLocal();queuePush()}return r}}
+{const _p=setPause;setPause=function(v){const r=_p.apply(this,arguments);if(v)pushNow();return r}}
+$('#bQuit').addEventListener('click',()=>pushNow());
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='play'&&ME()){save();pushNow()}});
+function queuePush(){if(!ME()||conflict||foreign)return;clearTimeout(pushT);pushT=setTimeout(()=>pushNow(),Math.max(0,20000-(Date.now()-lastPush)))}
+async function pushNow(){const c=CL(),u=ME();if(!c||!u||conflict)return 'off';clearTimeout(pushT);const data=lsGet(KEY);if(!data)return 'none';
+  if(data===lastSent)return 'same';
+  if(data.length>MAXB){setStat('This journey is too large for a cloud save. It still saves in this browser.',true);return 'big'}
+  lastPush=Date.now();const ts=+(lsGet(TSK)||Date.now());
+  try{await c.push(data,ts);lastSent=data;lsSet(OWN,u.uid);setStat('Saved to the cloud at '+new Date().toLocaleTimeString([], {timeStyle:'short'})+'.');return 'ok'}
+  catch(e){setStat(nice(e),true);return 'err'}}
+function adopt(cl){const loc=lsGet(KEY);if(loc&&loc!==cl.data)lsSet(BAK,loc);lsSet(KEY,cl.data);lsSet(TSK,String(cl.ts||Date.now()));const u=ME();if(u)lsSet(OWN,u.uid);lastSent=cl.data;
+  if(state==='play'){if(INSIDE){destroyInterior();setInsideEnv(false)}$('#pause').hidden=true;startGame(readSave())}
+  else{pending=readSave();const b=$('#bCont');b.textContent='Continue';b.onclick=contH;if(ready){b.disabled=false;$('#loadT').textContent='Your journey awaits.'}}
+  setStat(`Loaded your cloud journey (saved ${when(cl.ts)}).`)}
+async function reconcile(){const c=CL(),u=ME();if(!c||!u)return;setStat('Checking your cloud save…');
+  let cl;try{cl=await c.pull()}catch(e){setStat(nice(e),true);return}
+  if(ME()!==u)return;const loc=lsGet(KEY),lt=+(lsGet(TSK)||0),own=lsGet(OWN);
+  if(!cl||typeof cl.data!=='string'){if(loc&&own&&own!==u.uid){foreign=true;setStat('The journey in this browser was saved by another account, so it was not copied to yours. Choose "Save to the cloud now" to copy it, or start a new journey.')}else if(loc){await pushNow()}else setStat('Signed in. Your journey will be saved to the cloud.');return}
+  if(cl.data===loc){lastSent=loc;setStat('Your cloud save is up to date.');return}
+  const cloudWins=!loc||(own&&own!==u.uid)||(cl.ts||0)>lt;
+  if(!cloudWins){await pushNow();return}
+  if(state==='play'){conflict=cl;render();if(!isOpen())msg('A newer journey is saved in the cloud. Open Account from the pause menu to load it.',4);return}
+  adopt(cl)}
+function hook(){if(!window.SLCloud||hook.done)return;hook.done=1;SLCloud.on(c=>{const uid=c.user?c.user.uid:null;if(uid!==prevUid){prevUid=uid;conflict=null;foreign=false;lastSent='';if(uid)reconcile();else stat=''}render()})}
+{const _sg=startGame;startGame=function(sv){if(!sv)foreign=false;return _sg.apply(this,arguments)}}
+hook();addEventListener('slcloud',hook);render();
+}
 
 /* ================= loop ================= */
 function resize(){const w=app.clientWidth,h=app.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
