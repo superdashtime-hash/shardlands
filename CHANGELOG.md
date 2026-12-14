@@ -18,6 +18,7 @@ Player-facing notes for each Shardlands release. Work in progress is listed unde
 - Daytime is less glaring: the midday sun and sky light are softer and the horizon haze is less white. Dawn, dusk and night are unchanged.
 - You start knowing only the **Basic Car** blueprint. The Glider Plane, Helicopter and Sailboat are now found in the open chests beside monster camps (the Sailboat also in the sunken coral chest). Existing journeys lose these three free starter blueprints; blueprints you earned are kept.
 - Blueprints can only be learned once you have **Autobuild**. A blueprint found before then is salvaged into an Energy Charge, and the trader's blueprints wait until you have it. Camp chests refill with each Crimson Moon, so nothing is lost for good.
+- **Faster rendering.** Scenery hidden in the distance haze is no longer drawn, rocks and wild plants are drawn only for nearby parts of the map, and far-off trees use simpler shapes. Around towns and forests this cuts the work per frame by roughly three quarters (about 5,000 draw calls down to about 1,000, and about half the triangles).
 
 ## Alpha 1 (2026-12-14)
 

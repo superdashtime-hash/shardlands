@@ -510,6 +510,20 @@ float a=mix(0.55,0.9,smoothstep(0.0,5.0,depth))+foam*0.3;gl_FragColor=vec4(col,c
 }`;
 const water=new THREE.Mesh(new THREE.PlaneGeometry(5200,5200,200,200),new THREE.ShaderMaterial({uniforms:waterU,vertexShader:WVS,fragmentShader:WFS,transparent:true,fog:true,side:THREE.DoubleSide}));water.rotation.x=-Math.PI/2;water.position.y=WL;water.receiveShadow=true;worldG.add(water);
 const M4=(x,y,z,s=1,ry=0,sx,sz)=>new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),new THREE.Quaternion().setFromEuler(new THREE.Euler(0,ry,0)),new THREE.Vector3(sx??s,s,sz??s));
+// Split a world-wide InstancedMesh into 256 m map tiles so distant tiles can be culled (updateChunks). Calls push(tile,x,z) per tile and
+// returns old index -> [tileMesh, newIndex]. pos(i) gives an instance's {x,z} when its matrix may not (hidden instances sit at y -99).
+// Far-tree level of detail: snap vertices to a grid, drop triangles that collapse and duplicates. Keeps each vertex's own colour.
+const LODC=new Map();function lodGeo(g){if(LODC.has(g))return LODC.get(g);const n0=g.attributes.position.count/3;let best=g;for(const c of [.2,.3,.42,.6,.8,1.05,1.35]){const o=lodAt(g,c);if(o.attributes.position.count/3>=n0*.4)best=o;else break}LODC.set(g,best);return best}
+function lodAt(g,cell){const P=g.attributes.position.array,C=g.attributes.color.array,n=P.length/3,id=new Int32Array(n),K=new Map(),S=[];
+  for(let i=0;i<n;i++){const k=Math.round(P[i*3]/cell)+','+Math.round(P[i*3+1]/cell)+','+Math.round(P[i*3+2]/cell);let c=K.get(k);if(c===undefined){c=S.length;K.set(k,c);S.push([0,0,0,0])}const q=S[c];q[0]+=P[i*3];q[1]+=P[i*3+1];q[2]+=P[i*3+2];q[3]++;id[i]=c}
+  const OP=[],OC=[],seen=new Set();for(let t=0;t<n;t+=3){const a=id[t],b=id[t+1],c=id[t+2];if(a===b||b===c||a===c)continue;const sk=[a,b,c].sort((x,y)=>x-y).join(',');if(seen.has(sk))continue;seen.add(sk);
+    for(const v of [t,t+1,t+2]){const q=S[id[v]];OP.push(q[0]/q[3],q[1]/q[3],q[2]/q[3]);OC.push(C[v*3],C[v*3+1],C[v*3+2])}}
+  const o=new THREE.BufferGeometry();o.setAttribute('position',new THREE.Float32BufferAttribute(OP,3));o.setAttribute('color',new THREE.Float32BufferAttribute(OC,3));o.computeVertexNormals();return o}
+function tileInst(im,push,pos){const n=im.count,m=new THREE.Matrix4(),c=new THREE.Color(),T=256,TN=Math.round(S/T),G=new Map(),map=new Array(n);
+  for(let i=0;i<n;i++){let x,z;if(pos){const q=pos(i);x=q.x;z=q.z}else{im.getMatrixAt(i,m);x=m.elements[12];z=m.elements[14]}const k=clamp(Math.floor((z+HALF)/T),0,TN-1)*TN+clamp(Math.floor((x+HALF)/T),0,TN-1);if(!G.has(k))G.set(k,[]);G.get(k).push(i)}
+  for(const [k,L] of G){const t=new THREE.InstancedMesh(im.geometry,im.material,L.length);t.castShadow=im.castShadow;t.receiveShadow=im.receiveShadow;t.frustumCulled=false;
+    L.forEach((i,j)=>{im.getMatrixAt(i,m);t.setMatrixAt(j,m);if(im.instanceColor){im.getColorAt(i,c);t.setColorAt(j,c)}map[i]=[t,j]});worldG.add(t);push(t,-HALF+(k%TN+.5)*T,-HALF+(Math.floor(k/TN)+.5)*T)}
+  if(im.parent)im.parent.remove(im);return map}
 function merge(list){const P=[],Nn=[],C=[];for(const [g,c,mx] of list){const gg=g.index?g.toNonIndexed():g.clone();gg.applyMatrix4(mx);const p=gg.attributes.position.array,n=gg.attributes.normal.array,col=new THREE.Color(c);
     for(let i=0;i<p.length;i+=3){P.push(p[i],p[i+1],p[i+2]);Nn.push(n[i],n[i+1],n[i+2]);C.push(col.r,col.g,col.b)}}
   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(P,3));geo.setAttribute('normal',new THREE.Float32BufferAttribute(Nn,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(C,3));return geo}
@@ -719,7 +733,7 @@ async function buildWorld(prog){
     const by=minAround(x,z,.5*s);const t={x,z,y:by,r:.45*s,top:by+5*s,bot:by-1,s,type,ry:rnd()*6.28,climb:false,tree:true,shake:0};trees.push(t);gAdd(t);
     {const tl=tiles[clamp(Math.floor((z+HALF)/TS),0,TC-1)*TC+clamp(Math.floor((x+HALF)/TS),0,TC-1)];(tl[type]=tl[type]||[]).push(t)}}
   const tmatT=swayMat('tree');
-  tiles.forEach((tl,k)=>{const ms=[];for(const ty in tl){const arr=tl[ty];if(!arr.length)continue;const im=new THREE.InstancedMesh(TREEGEO[ty],tmatT,arr.length);
+  tiles.forEach((tl,k)=>{const ms=[];for(const ty in tl){const arr=tl[ty];if(!arr.length)continue;const im=new THREE.InstancedMesh(TREEGEO[ty],tmatT,arr.length);im.userData.full=TREEGEO[ty];im.userData.lod=lodGeo(TREEGEO[ty]);
       arr.forEach((t,i)=>{im.setMatrixAt(i,M4(t.x,t.y-.2,t.z,t.s,t.ry));im.setColorAt(i,new THREE.Color().setHSL(.25,.2,.5+rnd()*.12).lerp(new THREE.Color(0xffffff),.85))});
       im.castShadow=false;im.receiveShadow=true;im.frustumCulled=false;worldG.add(im);ms.push(im)}
     treeChunks.push({x:-HALF+(k%TC+.5)*TS,z:-HALF+(Math.floor(k/TC)+.5)*TS,ms})});
@@ -729,7 +743,7 @@ async function buildWorld(prog){
     const s=.6+rnd()*rnd()*3.4;if(nearSite(x,z,s+1)||!clear(x,z,s*.8))continue;const h=minAround(x,z,s*.7);const o={x,z,y:h,r:s*.95,top:h+s*.9+(h0-h)*.5,bot:h-1,s,climb:s>1.5,rock:true,ry:rnd()*6};RA.push(o);rocks.push(o);gAdd(o)}
   for(let v=0;v<3;v++){const list=RA.filter((o,i)=>i%3===v);if(!list.length)continue;const im=new THREE.InstancedMesh(ROCKGEO[v],toon(0xffffff),list.length);
     list.forEach((o,i)=>{im.setMatrixAt(i,M4(o.x,o.y+o.s*.2,o.z,o.s,o.ry,o.s*1.2,o.s*.95));const r=regionAt(o.x,o.z);im.setColorAt(i,new THREE.Color(r===3?0xc58a62:r===7?0x9aa6b4:r===4?0x7a7a6a:0xa59c90).multiplyScalar(.85+rnd()*.25))});
-    im.castShadow=im.receiveShadow=true;im.frustumCulled=false;worldG.add(im);if(!v)rockMesh=im}
+    im.castShadow=im.receiveShadow=true;im.frustumCulled=false;worldG.add(im);if(!v)rockMesh=im;tileInst(im,(t,x,z)=>treeChunks.push({x,z,ms:[t]}))}
   for(let k=0;k<50000&&ores.length<450;k++){const x=(rnd()-.5)*SPAN,z=(rnd()-.5)*SPAN;if(worldH(x,z)<WL+1||near(x,z,8)||nearSite(x,z,3))continue;const n=tNorm(x,z);if(n.y>.88||n.y<.55||!clear(x,z,1.5))continue;const h=minAround(x,z,1)+.1;
     const g=new THREE.Group();const rk=new THREE.Mesh(new THREE.DodecahedronGeometry(1.1,0),toon(0x5a5560));rk.scale.set(1.2,.9,1.1);rk.castShadow=true;g.add(rk);
     const gc=[0xf0a030,0xe0284a,0xd8e2ea][Math.floor(rnd()*3)];for(let q=0;q<4;q++){const cr=new THREE.Mesh(new THREE.OctahedronGeometry(.32,0),toon(gc,{emissive:gc,emissiveIntensity:.25}));cr.position.set(Math.cos(q*1.6)*.8,.5+q%2*.3,Math.sin(q*1.6)*.8);cr.scale.y=1.6;g.add(cr)}
@@ -744,7 +758,8 @@ async function buildWorld(prog){
     const geo=PLANTGEO[id];
     const im=new THREE.InstancedMesh(geo,toon(0xffffff,{vertexColors:true}),Math.max(1,arr.length));
     arr.forEach(p=>{im.setMatrixAt(p.i,taken.has(p.key)?M4(0,-99,0,.001):M4(p.x,p.y,p.z,1.3,p.i));im.setColorAt(p.i,new THREE.Color(1,1,1).multiplyScalar(.88+((p.i*37)%10)/60));p.im=im;plants.push(p);gAdd(Object.assign(p,{r:.2,top:-999,bot:-999,plant:true}))});
-    if(!arr.length)im.count=0;im.frustumCulled=false;worldG.add(im);plantMeshes[id]=im}
+    if(!arr.length)im.count=0;im.frustumCulled=false;worldG.add(im);plantMeshes[id]=im;
+    if(arr.length){const map=tileInst(im,(t,x,z)=>decorChunks.push({x,z,m:t}),i=>arr[i]);for(const p of arr){const [t,j]=map[p.i];p.rot=p.i;p.im=t;p.i=j}}}
   prog(.85);await frame();
   buildSites();await buildDecor(rnd,TC,TS);buildUnderwater();buildDeep();buildVolcano();placeLoreSigns(rnd);buildLoreSigns();buildAmbient();buildGrass();buildClouds();buildMapImage();drawPathsOnMap();
   prog(1)}
@@ -3523,7 +3538,7 @@ function openStatue(){const n=Math.floor(orbs/4);choice('Dawn Statue',n?'Offer f
   {t:'Stamina Vessel',s:'A larger stamina wheel',dis:!n,f:()=>{orbs-=4;useMat('orb',4);PL.stamMax+=40;PL.stam=PL.stamMax;flags.upgrades=(flags.upgrades||0)+1;banner('Stamina Vessel','Your endurance grows');save()}}])}
 const I0=L=>{const I=islands.find(q=>q.name===L.name);return I?I.R*700/S+6:8};
 $('#depthBtn').addEventListener('click',e=>{e.stopPropagation();mapDepth=!mapDepth;e.target.textContent='Depths: '+(mapDepth?'on':'off');drawBigMap()});
-function warp(p){PL.x=p.x;PL.z=p.z;PL.y=p.isl!==undefined?islands[p.isl].y:terrainH(p.x,p.z)+.1;PL.vx=PL.vy=PL.vz=0;PL.mode='ground';PL.glide=false;PL.climb=null;puff(PL.x,PL.y,PL.z,0x7dffc8,10);gpx=1e9}
+function warp(p){setTimeout(()=>{if(ready)farCull()},0);PL.x=p.x;PL.z=p.z;PL.y=p.isl!==undefined?islands[p.isl].y:terrainH(p.x,p.z)+.1;PL.vx=PL.vy=PL.vz=0;PL.mode='ground';PL.glide=false;PL.climb=null;puff(PL.x,PL.y,PL.z,0x7dffc8,10);gpx=1e9}
 
 /* ================= shrine interiors ================= */
 const IBASE=20,IOX=6000,IOZ=6000,IC=2;
@@ -4216,7 +4231,7 @@ function applySave(sv){sagesDirty=true;PL.battMax=(sv&&sv.batt)||100;PL.batt=PL.
   for(const b of brambles){if(b.t.unsealed)b.hp=0;if(b.m)b.m.visible=b.hp>0}
   for(const s of shrines)setShrineGlow(s);
   for(const ch of chests)if(ch.lid)ch.lid.rotation.x=chestsOpened.has(ch.id)?-1.9:0;flags.anchors=anchors.filter(a=>a.broken).length;for(const a of anchors)if(a.mesh)a.mesh.visible=!a.broken;if(domeM)domeM.visible=flags.anchors<4;$('#boss').hidden=true;
-  for(const p of plants){p.im.setMatrixAt(p.i,taken.has(p.key)?M4(0,-99,0,.001):M4(p.x,p.y,p.z,1.3,p.i));p.im.instanceMatrix.needsUpdate=true}
+  for(const p of plants){p.im.setMatrixAt(p.i,taken.has(p.key)?M4(0,-99,0,.001):M4(p.x,p.y,p.z,1.3,p.rot??p.i));p.im.instanceMatrix.needsUpdate=true}
   heldKey='';lastHeartStr='';regName='';gpx=1e9;refreshGear();drawHearts()}
 function startGame(sv){applySave(sv);state='play';ui=null;$('#title').hidden=true;HERO.g.visible=true;camYaw=Math.PI;camPitch=-.18;
   if(!sv){banner('Shardlands','Dawnfield · the morning of your journey');}lock();save()}
@@ -4987,7 +5002,15 @@ function resize(){const w=app.clientWidth,h=app.clientHeight;renderer.setSize(w,
 addEventListener('resize',resize);resize();
 $('#bGfx').onclick=cycleGfx;$('#bGfx2').onclick=cycleGfx;addEventListener('keydown',e=>{if(e.code==='F3'){e.preventDefault();perfOn=!perfOn;$('#perf').style.display=perfOn?'block':'none'}});
 let last=performance.now(),orbit=0,ready=false,saveT=0,qT=0,hT=0,chT=0;
-function updateChunks(){const cx=camera.position.x,cz=camera.position.z,V=VIEW(),G=GQ();for(const t of terrChunks)t.m.visible=Math.hypot(t.x-cx,t.z-cz)<840*V+60;for(const I of islands)if(I.g)I.g.visible=Math.hypot(I.x-cx,I.z-cz)<(1000+I.R)*V;for(const t of treeChunks){const d=Math.hypot(t.x-cx,t.z-cz);for(const m of t.ms){m.visible=d<780*V;m.castShadow=d<G.treeSh}}for(const t of decorChunks)t.m.visible=Math.hypot(t.x-cx,t.z-cz)<430*V;const uw=camera.position.y<WL+140;for(const t of uwTiles)t.m.visible=uw&&Math.hypot(t.x-cx,t.z-cz)<(camera.position.y<WL?260:420)*V}
+// Draw nothing the fog already hides: static world objects past the fog line go to layer 1, which neither the camera nor the shadow
+// pass draws. Layers are used instead of .visible because game code toggles .visible itself. Fog-exempt objects (light beams) never cull.
+const FC={list:null,n:-1};
+function farCullInit(){if(FC.list)for(const e of FC.list)if(e.far)for(const o of e.ms)o.layers.set(0);FC.list=[];FC.n=worldG.children.length;const b=new THREE.Box3(),sp=new THREE.Sphere();
+  for(const g of worldG.children){let skip=false;const ms=[];g.traverse(o=>{if(o.material){const M=Array.isArray(o.material)?o.material:[o.material];if(M.some(m=>m.fog===false))skip=true}ms.push(o)});if(skip)continue;
+    b.setFromObject(g);if(b.isEmpty())continue;b.getBoundingSphere(sp);const r=sp.center.distanceTo(g.position)+sp.radius;if(r>400)continue;FC.list.push({g,ms,r,far:false})}}
+function farCull(){if(!FC.list||FC.n!==worldG.children.length)farCullInit();const c=camera.position,lim=640*VIEW()+40;
+  for(const e of FC.list){const p=e.g.position,far=Math.hypot(p.x-c.x,p.y-c.y,p.z-c.z)-e.r>lim;if(far!==e.far){e.far=far;for(const o of e.ms)o.layers.set(far?1:0)}}}
+function updateChunks(){farCull();const cx=camera.position.x,cz=camera.position.z,V=VIEW(),G=GQ();for(const t of terrChunks)t.m.visible=Math.hypot(t.x-cx,t.z-cz)<840*V+60;for(const I of islands)if(I.g)I.g.visible=Math.hypot(I.x-cx,I.z-cz)<(1000+I.R)*V;for(const t of treeChunks){const d=Math.hypot(t.x-cx,t.z-cz);for(const m of t.ms){m.visible=d<780*V;m.castShadow=d<G.treeSh;if(m.userData.lod)m.geometry=d>280*V?m.userData.lod:m.userData.full}}for(const t of decorChunks)t.m.visible=Math.hypot(t.x-cx,t.z-cz)<430*V;const uw=camera.position.y<WL+140;for(const t of uwTiles)t.m.visible=uw&&Math.hypot(t.x-cx,t.z-cz)<(camera.position.y<WL?260:420)*V}
 function loop(now){requestAnimationFrame(loop);const rdt=Math.min(.05,(now-last)/1000);last=now;if(!ready){renderer.render(scene,camera);return}
   if(state==='play'&&!ui){let ts=1;if(PL.aim&&!PL.onGround&&PL.mode==='air'&&PL.stam>0){ts=.3;useStam(22*rdt)}if(slowT>0)ts=Math.min(ts,.18);if(hitStop>0)ts=Math.min(ts,.06);const dt=rdt*ts;updateCombat2(rdt);updateLock(rdt);updateTemp(rdt);updateNPCs(dt);if(setBonus('fireproof'))PL.burnT=0;heroShield();tutTick(rdt);renewTick(rdt);fishTick(rdt);buffTick(rdt);$('#chint').style.opacity=PL.mode==='climb'?1:0;
     updateCombatInput(rdt);updatePlayer(dt,rdt);updateContraps(dt);if(INSIDE)updateInside(dt);else wardCheck(rdt);updateBattery(dt);updateHazards(dt);updateEnemies(dt);updateShots(dt);pickupArrows(rdt);updateRings(dt);updateDrops(dt);updateParts(dt);populate(rdt);updateEnv(dt);updateMana(dt);updateFloes(dt);updateGusts(dt);updateBolts(dt);updateSages(dt);updateBomb(dt);updateSpikes(dt);updateBeams(dt);updateTowers(dt);updateAmbient(dt);updateWater(dt);updateVolcano(dt);updateTrack();
