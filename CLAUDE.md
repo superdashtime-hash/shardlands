@@ -1,0 +1,38 @@
+# Shardlands
+
+A 3D third-person open-world action-adventure browser game (inspired by the feel of BotW/TotK, but every name, item and character is original — keep it that way: no Nintendo names or IP).
+
+## Layout
+- Everything lives in **one file: `index.html`** (~740 KB, ~4,900 long lines). Styles in `<style>` blocks in the head, all game code in the last `<script>`.
+- Three.js **r128** is loaded from cdnjs (`three.min.js`). Fonts: Google Fonts Cinzel + Rajdhani.
+- No build step. Open `index.html` in a browser, or serve the folder: `python3 -m http.server` → http://localhost:8000
+- Saves go to `localStorage` (key starts with `shardlands`); controls in `shardlands_controls_v1`.
+
+## How the code is organised
+The script is split into sections with banner comments, e.g.
+`/* ================= fishing ================= */`. Search for the banner to find a system.
+Later sections are "modules" that extend earlier code by **wrapping function declarations**:
+```js
+{const _old=openChest;openChest=function(ch){ /* new behaviour */ return _old.apply(this,arguments)}}
+```
+So a function's real behaviour may be spread over several wrappers — grep for `name=function` as well as `function name(`.
+The last section, `/* ================= loop ================= */`, holds the main loop; per-frame hooks are called from the line containing `heroShield();tutTick(rdt);renewTick(rdt);fishTick(rdt);buffTick(rdt);`.
+
+## Key globals and names
+- `PL` player state (hp in quarter-hearts, `hearts`, `stam`/`stamMax`, `mana`, `temp` = bonus hearts, `buff`), `HERO` = player rig.
+- `G` is the gravity constant (26) — the icon function is `GI(name,col,size)`, not `G`.
+- `time` = in-game days (`DAYLEN=720` s per day). `WL` = water level. `terrainH(x,z)` ground height, `regionAt(x,z)` → index into `REG`.
+- World objects: `towers`, `shrines`, `camps`, `chests`, `villages`, `islands`, `enemies`, `drops`, `shots`, `interact`.
+- Data tables: `WP` weapons, `BOWS`, `SHIELDS`, `ARMSETS`, `IT` items, `LOOT`, `EDEF` enemies, `CAMPT` camp types, `FISHES`, `MEALS` cooking recipes (note: `RECIPES` is the blueprint table, not cooking), `FX` food buffs.
+- `flags` = persistent world/progress state (saved). Recent systems keep their state there: `flags.renew` (Crimson Moon), `flags.recipes`, `flags.fishLog`, `flags.tut` (tutorial step or `'done'`), `flags.eq` (worn armour).
+- Collisions: `gAdd(o)` adds a collider; helpers `circCol(x,z,y,r,h,opts)` and `boxCol(x,z,y,w,d,h,rotY,opts)`; `groundAt(x,z,y)` finds what you stand on. Visual geometry must match its collider (players have reported clipping before).
+
+## Systems added recently (newest last)
+Hero model + action animations + vehicle HUD, bow models, 12 shields with durability (parry = no wear), spawn tutorial with training dummy, Crimson Moon (every 6–12 days all defeated monsters return and chests refill), fishing, cooking v2 (23 recipes, timed buffs, elixirs), 9 monster camp types with locked camp chests, armour resist fixes, tower balcony/floor colliders.
+
+## Working on it
+- After editing, syntax-check the game script:
+  `python3 -c "import re;s=open('index.html').read();open('/tmp/a.js','w').write(re.findall(r'<script>(.*?)</script>',s,re.S)[-1])" && node --check /tmp/a.js`
+- Then test in a real browser (WebGL needed). Use the browser console for errors.
+- Keep the game a single self-contained file unless the owner asks to split it.
+- UI style: "ancient-futuristic" relic theme — dark teal panels, bronze borders `#c9a25a`, jade glow `#5ff5d8`/`#7dffc8`, Cinzel headings. No emoji: use `GI('name')` glyphs.
